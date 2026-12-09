@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>slotbook-monolith</UserSecretsId>
+    <!-- Не тягнути локалізовані ресурси пакетів (cs/, de/, ...) у publish -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Procfile потрібен Elastic Beanstalk, щоб знати, як запускати застосунок -->
+    <None Update="Procfile" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Scalar.AspNetCore" Version="2.21.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\SlotBook.Identity\SlotBook.Identity.csproj" />
+    <ProjectReference Include="..\..\Modules\SlotBook.Catalog\SlotBook.Catalog.csproj" />
+    <ProjectReference Include="..\..\Modules\SlotBook.Booking\SlotBook.Booking.csproj" />
+  </ItemGroup>
+</Project>

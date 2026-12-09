@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SlotBook.Shared/SlotBook.Shared.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/SlotBook.Monolith/SlotBook.Monolith.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/SlotBook.Booking/SlotBook.Booking.csproj" />
+    <Project Path="src/Modules/SlotBook.Catalog/SlotBook.Catalog.csproj" />
+    <Project Path="src/Modules/SlotBook.Identity/SlotBook.Identity.csproj" />
+  </Folder>
+</Solution>
