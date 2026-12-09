@@ -1,0 +1,18 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.idea/
+publish/
+*.zip
+
+# Node
+node_modules/
+dist/
+*.local
+
+# OS / misc
+.DS_Store
+Thumbs.db
+.env
