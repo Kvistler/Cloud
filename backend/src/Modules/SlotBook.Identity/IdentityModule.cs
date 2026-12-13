@@ -49,17 +49,30 @@ public static class IdentityModule
 
         var email = config["Admin:Email"];
         var password = config["Admin:Password"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
+        if (string.IsNullOrWhiteSpace(email)) return;
 
         var users = sp.GetRequiredService<UserManager<AppUser>>();
-        if (await users.FindByEmailAsync(email) is not null) return;
+        var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("IdentityModule");
+
+        // Користувач з цим email уже є (наприклад, зареєструвався сам) — просто видаємо йому роль Admin.
+        var existing = await users.FindByEmailAsync(email);
+        if (existing is not null)
+        {
+            if (!await users.IsInRoleAsync(existing, Roles.Admin))
+            {
+                await users.AddToRoleAsync(existing, Roles.Admin);
+                logger.LogInformation("Admin role granted to existing user {Email}", email);
+            }
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(password)) return;
 
         var admin = new AppUser { Email = email, UserName = email, DisplayName = "Administrator", EmailConfirmed = true };
         var result = await users.CreateAsync(admin, password);
         if (result.Succeeded)
             await users.AddToRolesAsync(admin, [Roles.User, Roles.Admin]);
         else
-            sp.GetRequiredService<ILoggerFactory>().CreateLogger("IdentityModule")
-              .LogWarning("Admin user was not created: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
+            logger.LogWarning("Admin user was not created: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
     }
 }

@@ -7,6 +7,12 @@
 адміністратор керує локаціями та ресурсами. Конфлікти бронювань (зокрема одночасні запити)
 відсікає сама PostgreSQL через exclusion constraint.
 
+## Розгорнутий застосунок (ЛР1)
+
+- Застосунок: https://d8gd3fr3748kl.cloudfront.net
+- API напряму (Elastic Beanstalk): http://slotbook-vk.eu-north-1.elasticbeanstalk.com
+- Документація API: http://slotbook-vk.eu-north-1.elasticbeanstalk.com/scalar
+
 ## Структура репозиторію
 
 ```
@@ -31,7 +37,7 @@ deploy/lab1/                   скрипти та інструкція розг
 
 | ЛР | Тема | Стан |
 |----|------|------|
-| 1 | Хмарний застосунок: моноліт + PostgreSQL, Elastic Beanstalk, RDS, S3 + CloudFront | в роботі |
+| 1 | Хмарний застосунок: моноліт + PostgreSQL, Elastic Beanstalk, RDS, S3 + CloudFront | розгорнуто |
 | 2 | Контейнери (Docker, docker compose) | — |
 | 3 | Моноліт vs мікросервіси | — |
 | 4 | Інструменти керування хмарою (Terraform, CI/CD, автомасштабування, моніторинг) | — |

@@ -1,166 +1,201 @@
 # ЛР1 — розгортання в AWS
 
+Інструкція відповідає консолі AWS станом на грудень 2026 року: новий інтерфейс із «проєктами»
+(Sign up for AWS, Free plan). Розгорнутий результат: https://d8gd3fr3748kl.cloudfront.net
+
 ## Архітектура
 
 ```
                     ┌──────────────── CloudFront (HTTPS) ────────────────┐
- браузер ──HTTPS──▶ │  /*      → S3 bucket (статика React)               │
-                    │  /api/*  → Elastic Beanstalk (HTTP)                │
+ браузер ──HTTPS──▶ │  /*      → S3 bucket (статика React, через OAC)    │
+                    │  /api/*  → Elastic Beanstalk (HTTP :80)            │
                     └────────────────────────────────────────────────────┘
                                                   │
-                         Elastic Beanstalk: EC2 (nginx → Kestrel :5000)
+                     VPC, група безпеки default   ▼
+                         Elastic Beanstalk: EC2 t3.micro (nginx → Kestrel :5000)
                                                   │ 5432
                                        Amazon RDS for PostgreSQL
 ```
 
-Чому так:
-- **Один домен для фронту і API.** CloudFront роздає і статику, і `/api/*`, тому не потрібні CORS,
-  а браузер не блокує HTTP-запити до API зі сторінки, відкритої по HTTPS (mixed content).
-  HTTPS-сертифікат CloudFront дає безкоштовно на домені `*.cloudfront.net`.
-- **Elastic Beanstalk** (PaaS) сам створює EC2, nginx, логи та моніторинг здоров'я. Достатньо завантажити zip.
-- **RDS** — керована PostgreSQL з бекапами; БД живе окремо від середовища EB.
+- Один домен для фронтенду і API: CORS не потрібен, браузер не блокує HTTP-запити до API
+  зі сторінки, відкритої по HTTPS; сертифікат CloudFront безкоштовний (`*.cloudfront.net`).
+- Elastic Beanstalk (PaaS) сам створює EC2, nginx, Elastic IP, логи та моніторинг.
+- RDS — керована PostgreSQL без публічної адреси, доступна лише з VPC.
 
-Вартість: усе працює в межах кредитів Free plan. Щоб гроші не «витікали», після захисту ЛР
-зупиняйте середовище EB і RDS (див. кінець інструкції). Одразу налаштуйте бюджет:
-Billing → Budgets → Create budget → шаблон *Zero spend budget* або *Monthly cost budget* на $5.
+## 0. Особливості нового інтерфейсу AWS
 
-Регіон: оберіть один і використовуйте його всюди, напр. **eu-central-1 (Frankfurt)**.
+- Сервіси відкриваються через пошук угорі консолі (`Alt+S`).
+- Регіон задає проєкт (для Європи — **Europe (Stockholm), `eu-north-1`**), перемикача регіонів немає.
+  Перевірити: Settings → Project → *Additional info* → Region.
+- На Free plan гроші не списуються: витрати покривають кредити ($100 + до $100 за активності),
+  після їх вичерпання доступ припиняється. Бюджет-алерт не обов'язковий.
 
----
+## 1. База даних (RDS)
 
-## 1. RDS PostgreSQL
+Пошук `RDS` → **Aurora and RDS** → **Create** у блоці *Create with full configuration*
+(не чорна кнопка express — вона створює Aurora Serverless з входом лише через IAM).
 
-Console → **RDS** → *Create database*:
-- *Standard create*, Engine: **PostgreSQL** (версія 17 або 16)
-- Templates: **Free tier** (або Sandbox)
+На формі:
+- Engine type: **PostgreSQL** (не Aurora)
+- DB instance size: **Free tier** (`db.t4g.micro`, 20 GiB)
 - DB instance identifier: `slotbook-db`
-- Master username: `slotbook`, пароль — згенеруйте і збережіть
-- Instance class: `db.t4g.micro`, Storage: gp3, 20 GiB, вимкнути *storage autoscaling*
-- Connectivity: default VPC, **Public access: No**,
-  VPC security group: *Create new* → `slotbook-db-sg`
-- Additional configuration → **Initial database name: `slotbook`**
-- Вимкнути *Performance Insights* / *Enhanced monitoring* (не потрібні)
+- Master username: `slotbook`
+- Credentials management: **Self managed**, пароль лише з латинських літер і цифр
+  (форма забороняє `/ ' " @`; `;` і пробіл ламають рядок підключення)
+- *Set up EC2 connection* — пропустити
+- **Create database**
 
-Після створення скопіюйте **Endpoint** (вигляду `slotbook-db.xxxx.eu-central-1.rds.amazonaws.com`).
+Через 5–10 хв статус **Available**. На вкладці *Connectivity & security* скопіювати Endpoint
+(`slotbook-db.xxxx.eu-north-1.rds.amazonaws.com`).
 
-> Розширення `btree_gist`, потрібне для заборони перетину бронювань, міграція створює сама —
-> у RDS воно дозволене для власника БД.
+У цьому режимі окрема БД не створюється — використовується стандартна `postgres`; застосунок
+створює в ній свої схеми `identity`, `catalog`, `booking` і розширення `btree_gist` сам.
+БД отримує групу безпеки `default`.
 
-## 2. Elastic Beanstalk (API)
+## 2. Архів API
 
-Зберіть архів (з кореня репозиторію, Windows):
+З кореня репозиторію (PowerShell 7):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File deploy\lab1\build-api-bundle.ps1
+pwsh -File deploy\lab1\build-api-bundle.ps1
 ```
 
-Результат: `deploy/lab1/slotbook-api.zip` (у `.gitignore`, у репозиторій не потрапляє).
+Результат: `deploy/lab1/slotbook-api.zip` (`dotnet publish -r linux-x64` + `Procfile`; у `.gitignore`).
+Скрипт навмисно лише з ASCII-символів: Windows PowerShell 5.1 неправильно читає UTF-8 без BOM.
 
-Console → **Elastic Beanstalk** → *Create application*:
-- Environment tier: **Web server environment**
-- Application name: `slotbook`, Environment name: `slotbook-api`
-- Platform: **.NET Core on Linux**, branch **.NET 10 running on 64bit Amazon Linux 2023**
-- Application code: *Upload your code* → `slotbook-api.zip`, version label `lab1-v1`
-- Presets: **Single instance (free tier eligible)** — без балансувальника, дешевше
-- Service access: *Create and use new service role*; EC2 instance profile —
-  якщо немає, створіть роль `aws-elasticbeanstalk-ec2-role` за підказкою в консолі
-- Networking: та сама default VPC, *Public IP address* — увімкнути
-- Instance type: `t3.micro` (або `t4g.micro`)
-- **Environment properties** (змінні середовища):
+## 3. API в Elastic Beanstalk
+
+Пошук `Elastic Beanstalk` → **Deploy application**. Уся форма на одній сторінці:
+
+| Поле | Значення |
+|------|----------|
+| Deployment mode | **Standard** (Cluster працює на EKS і дорогий) |
+| Application name | `slotbook` (Create new application) |
+| Environment name | `slotbook-api` |
+| Domain name prefix | `slotbook-vk` → `slotbook-vk.eu-north-1.elasticbeanstalk.com` |
+| Platform | .NET Core on Linux |
+| Platform branch | **.NET 10 running on 64bit Amazon Linux 2023** (за замовчуванням стоїть .NET 11 — застосунок під нього не запуститься) |
+| Application code | Local file → `slotbook-api.zip`, version label `lab1-v1` |
+| Environment tier / type | Web server / **Single instance** |
+| Infrastructure → Instance types | лише `t3.micro` (`t3.small` видалити) |
+| Networking → EC2 security groups | **default** — та сама група, що в RDS, тому доступ до БД працює без додаткових правил |
+| Monitoring and updates → Managed platform updates | **вимкнути** (інакше помилка `ManagedActionsEnabled` про роль `AWSServiceRoleForElasticBeanstalk`) |
+| Service access, key pair | не змінювати / не вибирати |
+
+**Environment properties** (*Add environment properties*):
 
 | Name | Value |
 |------|-------|
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `ConnectionStrings__Default` | `Host=<RDS endpoint>;Port=5432;Database=slotbook;Username=slotbook;Password=<пароль>;SSL Mode=Require;Trust Server Certificate=true` |
-| `Jwt__Key` | випадковий рядок ≥ 32 символів (напр. з `[guid]::NewGuid().ToString('N') * 2` у PowerShell) |
-| `Admin__Email` | ваш email адміністратора |
-| `Admin__Password` | пароль адміністратора (≥ 8 символів, з цифрою і малою літерою) |
+| `ConnectionStrings__Default` | `Host=<RDS endpoint>;Port=5432;Database=postgres;Username=slotbook;Password=<пароль>;SSL Mode=Require` |
+| `Jwt__Key` | випадковий рядок ≥ 32 символів |
+| `Admin__Email` | email адміністратора |
+| `Admin__Password` | ≥ 8 символів, з цифрою і малою літерою |
 | `SeedDemoData` | `true` |
 
-Створення займає ~5 хв. Перший запуск, найімовірніше, буде **Severe/Degraded**:
-EC2 ще не має доступу до RDS. Виправляємо:
+Згенерувати `Jwt__Key` у PowerShell:
 
-**Доступ EB → RDS.** EC2 → *Security Groups* → знайдіть групу інстансу EB
-(назва містить `slotbook-api` та `AWSEBSecurityGroup`), скопіюйте її ID.
-Потім `slotbook-db-sg` → *Edit inbound rules* → *Add rule*: Type **PostgreSQL**, Source — ID групи EB.
-Після цього в EB: *Actions → Restart app server(s)*.
-
-Перевірка: відкрийте **Domain** середовища (`slotbook-api.eba-xxxx.eu-central-1.elasticbeanstalk.com`):
-- `/` → `{"service":"SlotBook.Monolith","status":"ok"}`
-- `/api/locations` → JSON з демо-локаціями
-- `/scalar` → інтерактивна документація API
-
-Логи: EB → *Logs → Request logs → Last 100 lines* (файл `web.stdout.log`).
-
-Оновлення API: зібрати новий zip → EB → *Upload and deploy* → новий version label.
-
-## 3. S3 + CloudFront (фронтенд)
-
-**Збірка:**
-
-```bash
-cd frontend
-npm ci
-npm run build      # результат у frontend/dist
+```powershell
+-join ((48..57)+(97..122) | Get-Random -Count 36 | % {[char]$_}) + (Get-Random)
 ```
 
-**S3:** Console → S3 → *Create bucket* → `slotbook-web-<ваш-нік>` (той самий регіон),
-*Block all public access* — **залишити увімкненим** (доступ буде тільки через CloudFront).
-Завантажте **вміст** `frontend/dist` (не саму папку) у корінь бакета.
+**Create**. Якщо перша спроба впала з помилкою валідації, архів уже збережено як версію —
+у повторній спробі дайте інший label (`lab1-v2`) або виберіть *Existing version*.
 
-**CloudFront Function** (для маршрутів React Router):
-CloudFront → *Functions* → *Create function* `slotbook-spa-rewrite`, runtime `cloudfront-js-2.0`,
-код — з файлу `deploy/lab1/spa-rewrite.js` → *Save* → *Publish*.
+Перевірка (≈5 хв, Health: **Ok**):
+- `http://slotbook-vk.eu-north-1.elasticbeanstalk.com/api/locations` → JSON з демо-локаціями
+- `http://slotbook-vk.eu-north-1.elasticbeanstalk.com/scalar` → документація API
 
-**Distribution:** CloudFront → *Create distribution*:
-1. Origin: обрати S3-бакет; Origin access: **Origin access control (OAC)** → *Create new OAC*.
-   Після створення CloudFront покаже банер з bucket policy — натисніть *Copy policy* і вставте в
-   S3 → бакет → *Permissions → Bucket policy*.
-2. Default behavior: Viewer protocol policy **Redirect HTTP to HTTPS**, Cache policy *CachingOptimized*;
-   *Function associations → Viewer request* → CloudFront Function `slotbook-spa-rewrite`.
-3. WAF: *Do not enable security protections* (платне).
-4. Default root object: `index.html`.
+Логи: середовище → *Logs* → *Request logs* (`web.stdout.log`).
+Оновлення: новий zip → **Upload and deploy** → новий version label.
 
-Після створення distribution додайте друге джерело для API:
-- *Origins → Create origin*: Origin domain — домен середовища EB (без `http://`),
-  Protocol: **HTTP only**, port 80.
-- *Behaviors → Create behavior*:
-  - Path pattern: `/api/*`, Origin — щойно створений EB origin
-  - Viewer protocol policy: Redirect HTTP to HTTPS
-  - Allowed HTTP methods: **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE**
-  - Cache policy: **CachingDisabled**
-  - Origin request policy: **AllViewerExceptHostHeader** (передає заголовок `Authorization` і query string)
-  - Function associations: **жодних** (rewrite потрібен лише для статики)
+## 4. Фронтенд у S3
 
-Зачекайте, поки статус стане *Deployed* (~5 хв), і відкрийте `https://dxxxxxxxx.cloudfront.net`.
+```powershell
+cd frontend
+npm ci
+npm run build
+```
 
-Оновлення фронтенду: `npm run build` → завантажити `dist` у S3 з заміною →
-CloudFront → *Invalidations → Create* → `/*`.
+Пошук `S3` → **Create bucket** (бакет `elasticbeanstalk-…` створив EB для своїх архівів, його не чіпати):
+- Bucket type: General purpose, namespace: **Global**
+- Bucket name: `slotbook-web-vk`
+- Object Ownership: ACLs disabled; **Block all public access — увімкнено**
+- решта за замовчуванням → **Create bucket**
 
-## 4. Перевірка
+Відкрити бакет → **Upload** → перетягнути **вміст** `frontend/dist` (виділити все всередині, не саму папку:
+інакше шляхи отримають префікс `dist/`). Має бути 4 об'єкти: `index.html`, `favicon.svg`, `assets/*.js`, `assets/*.css`.
 
-1. Відкрити посилання CloudFront, зареєструватися.
-2. Обрати локацію → ресурс → день → два сусідні слоти → «Забронювати».
-3. «Мої бронювання» → бронювання є, його можна скасувати.
-4. Увійти як адміністратор → «Адміністрування» → додати локацію та ресурс.
-5. Зробити скріншоти для звіту (головна, бронювання, мої бронювання, адмінка,
-   середовище EB *Health: Ok*, RDS, CloudFront).
+## 5. CloudFront
 
-## 5. Економія після захисту
+Пошук `CloudFront` → **Create distribution** (майстер з 4 кроків):
 
-- EB: *Actions → Terminate environment* (застосунок і версії залишаться, середовище можна відновити — *Restore environment*).
-- RDS: *Actions → Stop temporarily* (AWS автоматично запустить її через 7 днів) або видалити з фінальним snapshot.
-- S3 і CloudFront майже нічого не коштують, їх можна лишити.
+1. **Get started:** name `slotbook-web`, *Single website configuration*, домен порожній.
+2. **Specify origin:** Origin type **Amazon S3** → **Browse S3** → кружечок біля `slotbook-web-vk`
+   (не заходити в бакет) → Choose. Галочка *Allow private S3 bucket access to CloudFront* —
+   CloudFront сам налаштує OAC і bucket policy. Origin і cache settings — рекомендовані.
+3. **Enable security:** **Do not enable security protections** (WAF платний і на Free plan із CloudFront недоступний).
+4. **Review and create** → **Create distribution**.
+
+Попередження *Billing: Missing permissions* на сторінці distribution на роботу не впливає.
+
+### 5.1. Default root object
+
+Вкладка *General* → *Settings* → **Edit** → Default root object: `index.html` → Save.
+
+### 5.2. Функція для маршрутів React
+
+Ліве меню **Functions** → **Create function**: name `slotbook-spa-rewrite`, runtime `cloudfront-js-2.0`.
+Код — з `deploy/lab1/spa-rewrite.js` → *Save changes* → вкладка *Publish* → **Publish function**.
+
+Distribution → *Behaviors* → **Default (\*)** → Edit → *Function associations* → Viewer request:
+CloudFront Functions, `slotbook-spa-rewrite` → Save.
+
+### 5.3. Джерело і правило для API
+
+*Origins* → **Create origin**: домен `slotbook-vk.eu-north-1.elasticbeanstalk.com`,
+Protocol **HTTP only**, port 80 → Create. (Перевірити: якщо стоїть *Match viewer* / *HTTPS only* —
+будуть помилки 502/504, бо в EB немає сертифіката.)
+
+*Behaviors* → **Create behavior**:
+
+| Поле | Значення |
+|------|----------|
+| Path pattern | `/api/*` |
+| Origin | `slotbook-vk.eu-north-1.elasticbeanstalk.com` |
+| Viewer protocol policy | Redirect HTTP to HTTPS |
+| Allowed HTTP methods | **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE** |
+| Cache policy | **CachingDisabled** |
+| Origin request policy | **AllViewerExceptHostHeader** (передає `Authorization` і query string) |
+| Function associations | жодних |
+
+Після *Deploying* (кілька хвилин) відкрити `https://<distribution>.cloudfront.net`.
+
+Оновлення фронтенду: `npm run build` → завантажити `dist` у S3 із заміною →
+CloudFront → *Invalidations* → **Create** → `/*`.
+
+## 6. Перевірка
+
+1. Відкрити адресу CloudFront, зареєструватися.
+2. Локація → ресурс → день → сусідні слоти → «Забронювати».
+3. «Мої бронювання» → скасувати.
+4. Увійти адміністратором (`Admin__Email` / `Admin__Password`) → «Адміністрування».
+
+## 7. Вартість і зупинка
+
+Приблизно $25–30 кредитів на місяць (RDS, EC2 t3.micro, публічні IPv4). Після захисту:
+- EB: *Actions → Terminate environment* (застосунок і версії лишаються, можна *Restore*);
+- RDS: *Actions → Stop temporarily* (через 7 днів AWS запустить її знову) або видалити з фінальним snapshot;
+- S3 і CloudFront майже нічого не коштують.
 
 ## Документація
 
 - Elastic Beanstalk, .NET on Linux: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/create-deploy-dotnet-core-linux.html
 - Procfile для .NET on Linux: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/dotnet-linux-procfile.html
 - Змінні середовища EB: https://docs.aws.amazon.com/elasticbeanstalk/latest/dg/environments-cfg-softwaresettings.html
+- Регіони проєктів у новому інтерфейсі AWS: https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html
+- Сервіси Free plan: https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html
 - RDS for PostgreSQL, розширення: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.FeatureSupport.Extensions.html
 - CloudFront + S3 через OAC: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html
 - CloudFront Functions: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-functions.html
 - Керовані політики CloudFront: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-origin-request-policies.html
-- PostgreSQL exclusion constraints: https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION
-- ASP.NET Core Identity: https://learn.microsoft.com/aspnet/core/security/authentication/identity
-- Minimal APIs: https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis
