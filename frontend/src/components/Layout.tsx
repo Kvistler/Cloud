@@ -27,8 +27,8 @@ export function Layout() {
               </>
             ) : (
               <>
-                <NavLink to="/login">Вхід</NavLink>
-                <Link to="/register" className="btn btn-primary btn-sm">Реєстрація</Link>
+                <NavLink to="/login" className="btn btn-ghost">Вхід</NavLink>
+                <Link to="/register" className="btn btn-primary">Реєстрація</Link>
               </>
             )}
           </div>

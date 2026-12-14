@@ -42,8 +42,8 @@ a:hover { text-decoration: underline; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.1rem; color: var(--text); }
 .brand:hover { text-decoration: none; }
 .nav { display: flex; gap: 4px; flex: 1; }
-.nav a, .nav-user > a { padding: 6px 12px; border-radius: 8px; color: var(--muted); }
-.nav a:hover, .nav-user > a:hover { background: var(--bg); text-decoration: none; }
+.nav a, .nav-user > a:not(.btn) { padding: 6px 12px; border-radius: 8px; color: var(--muted); }
+.nav a:hover, .nav-user > a:not(.btn):hover { background: var(--bg); text-decoration: none; }
 .nav a.active { color: var(--text); background: var(--bg); font-weight: 600; }
 .nav-user { display: flex; align-items: center; gap: 8px; }
 
