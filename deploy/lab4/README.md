@@ -62,3 +62,18 @@ terraform apply
 - Стан (state): https://developer.hashicorp.com/terraform/language/state
 - Останній AMI через SSM: https://docs.aws.amazon.com/linux/al2023/ug/ec2.html
 - Session Manager: https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager.html
+
+## CI/CD: GitHub Actions → Amazon ECR → EC2
+
+Файл `ci.tf` додає реєстр Amazon ECR (по репозиторію на образ), OIDC-провайдер GitHub і роль `slotbook-tf-github`, яку може отримати лише workflow з гілки `main` цього репозиторію. Ключі AWS у GitHub не зберігаються.
+
+Після `terraform apply` скопіюйте `github_role_arn` з виводу в GitHub: репозиторій → Settings → Secrets and variables → Actions → вкладка Variables → New repository variable, назва `AWS_ROLE_ARN`.
+
+Workflow `.github/workflows/deploy.yml` запускається при push у `main` (зміни в backend, frontend, compose-файлах) або вручну (Actions → Build and deploy → Run workflow):
+
+1. `build` — паралельно збирає 7 образів (5 сервісів, моноліт, фронтенд) з кешем GitHub Actions і публікує їх в ECR з тегами `<sha коміту>` і `latest`;
+2. `deploy` — знаходить сервер `slotbook-tf` і через SSM Run Command виконує на ньому `git pull` і [deploy.sh](deploy.sh): вхід в ECR, `docker compose pull`, `docker compose up -d --no-build`.
+
+На сервері файл `.env` містить `COMPOSE_FILE` (обраний стек) і `IMAGE_PREFIX` (адреса реєстру), тому `docker compose` без параметрів працює з потрібним стеком і бере образи з ECR. Локально `IMAGE_PREFIX` порожній, і образи збираються як раніше.
+
+Перший запуск сервера, коли реєстр ще порожній, збирає образи на сервері (як раніше); наступні оновлення лише завантажують готові образи. Після `terraform destroy` реєстри видаляються разом з образами — після нового `apply` запустіть workflow вручну.

@@ -38,7 +38,7 @@ services:
     build:
       context: ./backend
       target: monolith
-    image: slotbook-monolith
+    image: ${IMAGE_PREFIX:-}slotbook-monolith:${IMAGE_TAG:-latest}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Default: Host=db;Port=5432;Database=slotbook;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
@@ -59,7 +59,7 @@ services:
 
   web:
     build: ./frontend
-    image: slotbook-web
+    image: ${IMAGE_PREFIX:-}slotbook-web:${IMAGE_TAG:-latest}
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on: [api]

@@ -52,7 +52,7 @@ services:
     build:
       context: ./backend
       target: identity
-    image: slotbook-identity
+    image: ${IMAGE_PREFIX:-}slotbook-identity:${IMAGE_TAG:-latest}
     environment:
       <<: *env
       ConnectionStrings__Default: Host=db;Port=5432;Database=identity;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
@@ -65,7 +65,7 @@ services:
     build:
       context: ./backend
       target: catalog
-    image: slotbook-catalog
+    image: ${IMAGE_PREFIX:-}slotbook-catalog:${IMAGE_TAG:-latest}
     environment:
       <<: *env
       ConnectionStrings__Default: Host=db;Port=5432;Database=catalog;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
@@ -77,7 +77,7 @@ services:
     build:
       context: ./backend
       target: booking
-    image: slotbook-booking
+    image: ${IMAGE_PREFIX:-}slotbook-booking:${IMAGE_TAG:-latest}
     environment:
       <<: *env
       ConnectionStrings__Default: Host=db;Port=5432;Database=booking;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
@@ -98,7 +98,7 @@ services:
     build:
       context: ./backend
       target: notifications
-    image: slotbook-notifications
+    image: ${IMAGE_PREFIX:-}slotbook-notifications:${IMAGE_TAG:-latest}
     environment:
       <<: *env
       ConnectionStrings__Default: Host=db;Port=5432;Database=notifications;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
@@ -115,7 +115,7 @@ services:
     build:
       context: ./backend
       target: gateway
-    image: slotbook-gateway
+    image: ${IMAGE_PREFIX:-}slotbook-gateway:${IMAGE_TAG:-latest}
     environment:
       ASPNETCORE_ENVIRONMENT: Production
     depends_on: [identity, catalog, booking, notifications]
@@ -127,7 +127,7 @@ services:
 
   web:
     build: ./frontend
-    image: slotbook-web
+    image: ${IMAGE_PREFIX:-}slotbook-web:${IMAGE_TAG:-latest}
     ports:
       - "${MS_WEB_PORT:-8081}:80"
     depends_on: [gateway]

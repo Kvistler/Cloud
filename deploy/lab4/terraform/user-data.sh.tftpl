@@ -28,7 +28,12 @@ sed -i "s|^ADMIN_EMAIL=.*|ADMIN_EMAIL=${admin_email}|" .env
 sed -i "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=${admin_password}|" .env
 sed -i "s|^WEB_PORT=.*|WEB_PORT=80|" .env
 sed -i "s|^MS_WEB_PORT=.*|MS_WEB_PORT=80|" .env
+cat >> .env <<ENV
+COMPOSE_FILE=${compose_file}
+IMAGE_PREFIX=${registry}/
+IMAGE_TAG=latest
+ENV
 chown -R ec2-user:ec2-user /home/ec2-user/slotbook
 
-docker compose -f ${compose_file} up -d --build
-docker compose -f ${compose_file} ps
+bash deploy/lab4/deploy.sh latest || docker compose up -d --build
+docker compose ps

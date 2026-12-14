@@ -72,6 +72,7 @@ resource "aws_instance" "app" {
     compose_file   = var.stack == "microservices" ? "compose.microservices.yaml" : "compose.yaml"
     admin_email    = var.admin_email
     admin_password = var.admin_password
+    registry       = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com"
   })
   user_data_replace_on_change = true
 
