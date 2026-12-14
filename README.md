@@ -46,8 +46,8 @@ loadtest/                      сценарій навантажувальног
 |----|------|------|
 | 1 | Хмарний застосунок: моноліт + PostgreSQL, Elastic Beanstalk, RDS, S3 + CloudFront | розгорнуто |
 | 2 | Контейнери: Docker, docker compose, RabbitMQ, EC2 ([інструкція](deploy/lab2/README.md)) | розгорнуто |
-| 3 | Моноліт vs мікросервіси: YARP gateway, 4 сервіси, k6 ([інструкція](deploy/lab3/README.md)) | в роботі |
-| 4 | Інструменти керування хмарою (Terraform, CI/CD, автомасштабування, моніторинг) | — |
+| 3 | Моноліт vs мікросервіси: YARP gateway, 4 сервіси, k6 ([інструкція](deploy/lab3/README.md)) | розгорнуто |
+| 4 | Інфраструктура як код: Terraform ([інструкція](deploy/lab4/README.md)) | в роботі |
 
 ## Запуск у Docker (найпростіше)
 

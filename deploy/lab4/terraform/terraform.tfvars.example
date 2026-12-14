@@ -1,0 +1,4 @@
+admin_email    = "admin@example.com"
+admin_password = "change-me"
+stack          = "microservices"
+instance_type  = "t3.micro"
