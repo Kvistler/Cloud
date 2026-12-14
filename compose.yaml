@@ -1,0 +1,73 @@
+name: slotbook
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: slotbook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-slotbook}
+      POSTGRES_DB: slotbook
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slotbook -d slotbook"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: slotbook
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-slotbook}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks: [backend]
+    ports:
+      - "${RABBITMQ_UI_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    image: slotbook-api:lab2
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=db;Port=5432;Database=slotbook;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
+      Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}
+      Admin__Email: ${ADMIN_EMAIL:-admin@slotbook.local}
+      Admin__Password: ${ADMIN_PASSWORD:-Admin12345}
+      SeedDemoData: "true"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__UserName: slotbook
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-slotbook}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [backend, frontend]
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: slotbook-web:lab2
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on: [api]
+    networks: [frontend]
+    restart: unless-stopped
+
+networks:
+  frontend:
+  backend:
+
+volumes:
+  db-data:
+  rabbitmq-data:

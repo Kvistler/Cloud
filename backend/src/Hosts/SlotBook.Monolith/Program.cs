@@ -5,6 +5,7 @@ using SlotBook.Booking;
 using SlotBook.Catalog;
 using SlotBook.Identity;
 using SlotBook.Shared.Auth;
+using SlotBook.Shared.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -18,6 +19,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddSlotBookAuth(config);
+builder.Services.AddSlotBookMessaging(config);
 
 // Модулі моноліту. У мікросервісній версії кожен з них стане окремим хостом.
 builder.Services

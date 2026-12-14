@@ -26,6 +26,8 @@ backend/                       .NET 10 solution (SlotBook.slnx)
     SlotBook.Monolith/         хост моноліту: підключає всі модулі в один процес
 frontend/                      React + TypeScript + Vite
 deploy/lab1/                   скрипти та інструкція розгортання в AWS (ЛР1)
+deploy/lab2/                   контейнери: інструкція, user data для EC2 (ЛР2)
+compose.yaml                   опис усіх контейнерів (ЛР2)
 ```
 
 Бекенд побудований як **модульний моноліт**: кожен модуль — окрема бібліотека зі своїм
@@ -38,11 +40,21 @@ deploy/lab1/                   скрипти та інструкція розг
 | ЛР | Тема | Стан |
 |----|------|------|
 | 1 | Хмарний застосунок: моноліт + PostgreSQL, Elastic Beanstalk, RDS, S3 + CloudFront | розгорнуто |
-| 2 | Контейнери (Docker, docker compose) | — |
+| 2 | Контейнери: Docker, docker compose, RabbitMQ, EC2 ([інструкція](deploy/lab2/README.md)) | в роботі |
 | 3 | Моноліт vs мікросервіси | — |
 | 4 | Інструменти керування хмарою (Terraform, CI/CD, автомасштабування, моніторинг) | — |
 
-## Локальний запуск
+## Запуск у Docker (найпростіше)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Застосунок: http://localhost:8080, документація API: http://localhost:8080/scalar,
+RabbitMQ: http://localhost:15672. Деталі — [deploy/lab2/README.md](deploy/lab2/README.md).
+
+## Локальний запуск без Docker
 
 Потрібно: [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), [Node.js 20+](https://nodejs.org/), PostgreSQL 14+.
 

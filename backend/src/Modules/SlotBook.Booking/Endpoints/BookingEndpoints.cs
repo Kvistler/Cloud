@@ -9,6 +9,7 @@ using SlotBook.Booking.Data;
 using SlotBook.Booking.Services;
 using SlotBook.Shared.Auth;
 using SlotBook.Shared.Contracts;
+using SlotBook.Shared.Messaging;
 
 namespace SlotBook.Booking.Endpoints;
 
@@ -86,7 +87,8 @@ public static class BookingEndpoints
 
     private static async Task<IResult> Create(
         CreateBookingRequest req, ClaimsPrincipal user,
-        ICatalogReader catalog, BookingDb db, IOptions<BookingOptions> opt, TimeProvider time, CancellationToken ct)
+        ICatalogReader catalog, BookingDb db, IOptions<BookingOptions> opt, TimeProvider time,
+        IEventPublisher events, CancellationToken ct)
     {
         var resource = await catalog.GetResourceAsync(req.ResourceId, ct);
         if (resource is null)
@@ -129,10 +131,14 @@ public static class BookingEndpoints
             return Results.Problem("Цей час уже заброньовано.", statusCode: StatusCodes.Status409Conflict);
         }
 
+        await events.PublishAsync(EventNames.BookingCreated, new BookingCreated(
+            booking.Id, booking.ResourceId, booking.ResourceName, booking.LocationName,
+            booking.UserId, booking.UserEmail, booking.Start, booking.End, now), ct);
+
         return Results.Created($"/api/bookings/{booking.Id}", ToDto(booking));
     }
 
-    private static async Task<IResult> Cancel(Guid id, ClaimsPrincipal user, BookingDb db, TimeProvider time)
+    private static async Task<IResult> Cancel(Guid id, ClaimsPrincipal user, BookingDb db, TimeProvider time, IEventPublisher events)
     {
         var booking = await db.Bookings.FindAsync(id);
         if (booking is null) return Results.NotFound();
@@ -146,6 +152,11 @@ public static class BookingEndpoints
         booking.Status = BookingStatus.Cancelled;
         booking.CancelledAt = time.GetUtcNow();
         await db.SaveChangesAsync();
+
+        await events.PublishAsync(EventNames.BookingCancelled, new BookingCancelled(
+            booking.Id, booking.ResourceId, booking.ResourceName, booking.LocationName,
+            booking.UserId, booking.UserEmail, booking.Start, booking.End, booking.CancelledAt.Value));
+
         return Results.NoContent();
     }
 
