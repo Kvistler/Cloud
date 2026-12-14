@@ -1,0 +1,143 @@
+name: slotbook-ms
+
+x-service: &service
+  restart: unless-stopped
+  networks: [backend]
+
+x-env: &env
+  ASPNETCORE_ENVIRONMENT: Production
+  Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}
+
+x-db: &db
+  db:
+    condition: service_healthy
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: slotbook
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-slotbook}
+      POSTGRES_DB: slotbook
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/lab3/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slotbook -d slotbook"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: slotbook
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-slotbook}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks: [backend]
+    ports:
+      - "${MS_RABBITMQ_UI_PORT:-15673}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  identity:
+    <<: *service
+    build:
+      context: ./backend
+      target: identity
+    image: slotbook-identity
+    environment:
+      <<: *env
+      ConnectionStrings__Default: Host=db;Port=5432;Database=identity;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
+      Admin__Email: ${ADMIN_EMAIL:-admin@slotbook.local}
+      Admin__Password: ${ADMIN_PASSWORD:-Admin12345}
+    depends_on: *db
+
+  catalog:
+    <<: *service
+    build:
+      context: ./backend
+      target: catalog
+    image: slotbook-catalog
+    environment:
+      <<: *env
+      ConnectionStrings__Default: Host=db;Port=5432;Database=catalog;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
+      SeedDemoData: "true"
+    depends_on: *db
+
+  booking:
+    <<: *service
+    build:
+      context: ./backend
+      target: booking
+    image: slotbook-booking
+    environment:
+      <<: *env
+      ConnectionStrings__Default: Host=db;Port=5432;Database=booking;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
+      Services__Catalog: http://catalog:8080/
+      RabbitMq__Host: rabbitmq
+      RabbitMq__UserName: slotbook
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-slotbook}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      catalog:
+        condition: service_started
+
+  notifications:
+    <<: *service
+    build:
+      context: ./backend
+      target: notifications
+    image: slotbook-notifications
+    environment:
+      <<: *env
+      ConnectionStrings__Default: Host=db;Port=5432;Database=notifications;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
+      RabbitMq__Host: rabbitmq
+      RabbitMq__UserName: slotbook
+      RabbitMq__Password: ${RABBITMQ_PASSWORD:-slotbook}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: ./backend
+      target: gateway
+    image: slotbook-gateway
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+    depends_on: [identity, catalog, booking, notifications]
+    networks:
+      backend:
+      frontend:
+        aliases: [api]
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: slotbook-web
+    ports:
+      - "${MS_WEB_PORT:-8081}:80"
+    depends_on: [gateway]
+    networks: [frontend]
+    restart: unless-stopped
+
+networks:
+  frontend:
+  backend:
+
+volumes:
+  db-data:
+  rabbitmq-data:

@@ -1,0 +1,4 @@
+CREATE DATABASE identity;
+CREATE DATABASE catalog;
+CREATE DATABASE booking;
+CREATE DATABASE notifications;

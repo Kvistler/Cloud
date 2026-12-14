@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SlotBook.Booking.Data;
 using SlotBook.Booking.Endpoints;
 using SlotBook.Booking.Services;
+using SlotBook.Shared.Contracts;
 using SlotBook.Shared.Web;
 
 namespace SlotBook.Booking;
@@ -16,6 +17,15 @@ public static class BookingModule
     {
         services.AddDbContext<BookingDb>(o => o.UseModulePostgres(config, BookingDb.Schema));
         services.Configure<BookingOptions>(config.GetSection(BookingOptions.SectionName));
+        return services;
+    }
+
+    public static IServiceCollection AddCatalogHttpClient(this IServiceCollection services, IConfiguration config)
+    {
+        var baseUrl = config["Services:Catalog"]
+                      ?? throw new InvalidOperationException("Services:Catalog is not configured.");
+        services.AddHttpClient<ICatalogReader, HttpCatalogReader>(c => c.BaseAddress = new Uri(baseUrl))
+                .AddStandardResilienceHandler();
         return services;
     }
 

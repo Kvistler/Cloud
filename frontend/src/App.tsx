@@ -6,6 +6,7 @@ import { AdminPage } from './pages/AdminPage'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { LocationPage, LocationsPage } from './pages/LocationsPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 import { ResourcePage } from './pages/ResourcePage'
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
             <Route path="my" element={<RequireAuth><MyBookingsPage /></RequireAuth>} />
+            <Route path="notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
             <Route path="admin" element={<RequireAuth admin><AdminPage /></RequireAuth>} />
             <Route path="*" element={<p>Сторінку не знайдено.</p>} />
           </Route>

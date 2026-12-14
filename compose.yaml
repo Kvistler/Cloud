@@ -35,8 +35,10 @@ services:
     restart: unless-stopped
 
   api:
-    build: ./backend
-    image: slotbook-api:lab2
+    build:
+      context: ./backend
+      target: monolith
+    image: slotbook-monolith
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Default: Host=db;Port=5432;Database=slotbook;Username=slotbook;Password=${POSTGRES_PASSWORD:-slotbook}
@@ -57,7 +59,7 @@ services:
 
   web:
     build: ./frontend
-    image: slotbook-web:lab2
+    image: slotbook-web
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on: [api]

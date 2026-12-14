@@ -3,11 +3,17 @@
     <Project Path="src/SlotBook.Shared/SlotBook.Shared.csproj" />
   </Folder>
   <Folder Name="/src/Hosts/">
+    <Project Path="src/Hosts/SlotBook.BookingService/SlotBook.BookingService.csproj" />
+    <Project Path="src/Hosts/SlotBook.CatalogService/SlotBook.CatalogService.csproj" />
+    <Project Path="src/Hosts/SlotBook.Gateway/SlotBook.Gateway.csproj" />
+    <Project Path="src/Hosts/SlotBook.IdentityService/SlotBook.IdentityService.csproj" />
     <Project Path="src/Hosts/SlotBook.Monolith/SlotBook.Monolith.csproj" />
+    <Project Path="src/Hosts/SlotBook.NotificationService/SlotBook.NotificationService.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/SlotBook.Booking/SlotBook.Booking.csproj" />
     <Project Path="src/Modules/SlotBook.Catalog/SlotBook.Catalog.csproj" />
     <Project Path="src/Modules/SlotBook.Identity/SlotBook.Identity.csproj" />
+    <Project Path="src/Modules/SlotBook.Notifications/SlotBook.Notifications.csproj" />
   </Folder>
 </Solution>

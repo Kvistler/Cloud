@@ -22,12 +22,17 @@ backend/                       .NET 10 solution (SlotBook.slnx)
     SlotBook.Identity/         реєстрація, вхід, видача JWT (ASP.NET Core Identity)
     SlotBook.Catalog/          локації та ресурси
     SlotBook.Booking/          слоти, бронювання, перевірка конфліктів
+    SlotBook.Notifications/    сповіщення з подій RabbitMQ
   src/Hosts/
     SlotBook.Monolith/         хост моноліту: підключає всі модулі в один процес
+    SlotBook.*Service/         хости мікросервісів (по одному модулю)
+    SlotBook.Gateway/          API gateway на YARP
 frontend/                      React + TypeScript + Vite
 deploy/lab1/                   скрипти та інструкція розгортання в AWS (ЛР1)
 deploy/lab2/                   контейнери: інструкція, user data для EC2 (ЛР2)
-compose.yaml                   опис усіх контейнерів (ЛР2)
+compose.yaml                   моноліт у контейнерах (ЛР2)
+compose.microservices.yaml     мікросервісна версія (ЛР3)
+loadtest/                      сценарій навантажувального тесту k6 (ЛР3)
 ```
 
 Бекенд побудований як **модульний моноліт**: кожен модуль — окрема бібліотека зі своїм
@@ -40,8 +45,8 @@ compose.yaml                   опис усіх контейнерів (ЛР2)
 | ЛР | Тема | Стан |
 |----|------|------|
 | 1 | Хмарний застосунок: моноліт + PostgreSQL, Elastic Beanstalk, RDS, S3 + CloudFront | розгорнуто |
-| 2 | Контейнери: Docker, docker compose, RabbitMQ, EC2 ([інструкція](deploy/lab2/README.md)) | в роботі |
-| 3 | Моноліт vs мікросервіси | — |
+| 2 | Контейнери: Docker, docker compose, RabbitMQ, EC2 ([інструкція](deploy/lab2/README.md)) | розгорнуто |
+| 3 | Моноліт vs мікросервіси: YARP gateway, 4 сервіси, k6 ([інструкція](deploy/lab3/README.md)) | в роботі |
 | 4 | Інструменти керування хмарою (Terraform, CI/CD, автомасштабування, моніторинг) | — |
 
 ## Запуск у Docker (найпростіше)

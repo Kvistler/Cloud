@@ -16,6 +16,7 @@ export function Layout() {
           <nav className="nav">
             <NavLink to="/" end>Локації</NavLink>
             {user && <NavLink to="/my">Мої бронювання</NavLink>}
+            {user && <NavLink to="/notifications">Сповіщення</NavLink>}
             {isAdmin && <NavLink to="/admin">Адміністрування</NavLink>}
           </nav>
           <div className="nav-user">

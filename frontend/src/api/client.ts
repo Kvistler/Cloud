@@ -1,5 +1,5 @@
 import type {
-  AuthResponse, Availability, Booking, Location, LocationDetails, Resource, ResourceType, User,
+  AppNotification, AuthResponse, Availability, Booking, Location, LocationDetails, Resource, ResourceType, User,
 } from './types'
 
 const BASE = import.meta.env.VITE_API_URL ?? ''
@@ -83,4 +83,6 @@ export const api = {
   createBooking: (resourceId: string, start: string, end: string, note: string) =>
     request<Booking>('POST', '/api/bookings', { resourceId, start, end, note }),
   cancelBooking: (id: string) => request<void>('POST', `/api/bookings/${id}/cancel`),
+
+  myNotifications: () => request<AppNotification[]>('GET', '/api/notifications/my'),
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using SlotBook.Catalog.Data;
 using SlotBook.Shared.Auth;
+using SlotBook.Shared.Contracts;
 using SlotBook.Shared.Web;
 
 namespace SlotBook.Catalog.Endpoints;
@@ -31,6 +32,8 @@ public static class CatalogEndpoints
         resources.MapGet("/{id:guid}", GetResource).AllowAnonymous();
         resources.MapPut("/{id:guid}", UpdateResource).RequireAuthorization(Policies.AdminOnly);
         resources.MapDelete("/{id:guid}", DeleteResource).RequireAuthorization(Policies.AdminOnly);
+
+        app.MapGet("/internal/resources/{id:guid}", GetResourceInfo).ExcludeFromDescription();
 
         return app;
     }
@@ -126,6 +129,12 @@ public static class CatalogEndpoints
     {
         var deleted = await db.Resources.Where(r => r.Id == id).ExecuteDeleteAsync();
         return deleted == 0 ? Results.NotFound() : Results.NoContent();
+    }
+
+    private static async Task<IResult> GetResourceInfo(Guid id, ICatalogReader reader, CancellationToken ct)
+    {
+        var info = await reader.GetResourceAsync(id, ct);
+        return info is null ? Results.NotFound() : Results.Ok(info);
     }
 
     // ---------- helpers ----------

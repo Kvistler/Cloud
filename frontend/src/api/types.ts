@@ -67,3 +67,15 @@ export interface Booking {
   note: string | null
   createdAt: string
 }
+
+export interface AppNotification {
+  id: string
+  type: 'BookingCreated' | 'BookingCancelled'
+  bookingId: string
+  userEmail: string
+  resourceName: string
+  locationName: string
+  start: string
+  end: string
+  createdAt: string
+}
