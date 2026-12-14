@@ -44,5 +44,5 @@ variable "admin_password" {
 
 variable "github_repo" {
   type    = string
-  default = "Kvistler/Cloud"
+  default = "Kvistler@56128413/Cloud@1490432710"
 }

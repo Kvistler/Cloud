@@ -67,6 +67,8 @@ terraform apply
 
 Файл `ci.tf` додає реєстр Amazon ECR (по репозиторію на образ), OIDC-провайдер GitHub і роль `slotbook-tf-github`, яку може отримати лише workflow з гілки `main` цього репозиторію. Ключі AWS у GitHub не зберігаються.
 
+GitHub видає токен із `sub` у форматі `repo:<власник>@<id>/<репозиторій>@<id>:ref:refs/heads/main` (з незмінними ідентифікаторами), тому змінна `github_repo` має вигляд `Kvistler@56128413/Cloud@1490432710`. Значення для іншого репозиторію можна побачити, декодувавши OIDC-токен у workflow.
+
 Після `terraform apply` скопіюйте `github_role_arn` з виводу в GitHub: репозиторій → Settings → Secrets and variables → Actions → вкладка Variables → New repository variable, назва `AWS_ROLE_ARN`.
 
 Workflow `.github/workflows/deploy.yml` запускається при push у `main` (зміни в backend, frontend, compose-файлах) або вручну (Actions → Build and deploy → Run workflow):
